@@ -49,6 +49,8 @@ jobs:
           java-version: "21"
       # Installs bazelisk and bazel-remote at the versions pinned in mise.toml.
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          version: "2026.11.14"
       - name: E2E tests
         run: ./gradlew --no-daemon e2eTest
       - name: Upload e2e reports
