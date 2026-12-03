@@ -5,7 +5,7 @@ Entries are stored as objects `<prefix><cache-key hash>`. If the store is unreac
 
 ## Setup
 1. In `gradle.properties`: `org.gradle.caching=true`.
-2. In `settings.gradle.kts` apply plugin `dev.pyrlyn.s3-build-cache` and configure `remote<S3BuildCache>` (see `example/settings.gradle.kts`).
+2. In `settings.gradle.kts` apply plugin `io.github.pyrlyn.s3-build-cache` and configure `remote<S3BuildCache>` (see `example/settings.gradle.kts`).
 3. Reads use `isPull` (default `true`); writes use `isPush`. Typically only CI pushes: `isPush = System.getenv("CI") != null`.
 4. Pass credentials via environment variables; do not commit them.
 
@@ -92,13 +92,33 @@ cd example && ../gradlew help   # verify the plugin resolves
 
 ## Publishing
 
-Both plugins are published: `dev.pyrlyn:s3-build-cache` and `dev.pyrlyn:gradle-bazel-plugin`, each with its plugin marker.
+The S3 build cache plugin is published as `io.github.pyrlyn:s3-build-cache` with the plugin marker for `io.github.pyrlyn.s3-build-cache`.
+The experimental `:gradle-bazel-plugin` keeps its own coordinates (`dev.pyrlyn:gradle-bazel-plugin`) and goes to GitHub Packages only.
 
 | Target | When |
 |---|---|
 | Maven Local (`~/.m2`) | `./gradlew publishToMavenLocal` for local use |
 | GitHub Packages | CI on `main` and version tags (`v*`); Maven repo `https://maven.pkg.github.com/pyrlyn/s3-build-cache` |
-| Gradle Plugin Portal / Maven Central | not configured yet (would be the usual public destinations for a Gradle plugin once Portal/OSSRH credentials exist) |
+| Maven Central | `.github/workflows/publish-central.yml` on a tag `v<VERSION_NAME>` (needs the `SONA_*` repository secrets) |
+
+## Using from Maven Central
+
+The first Maven Central release is `0.1.0-rc.2`; it is not published yet. Once it is out, resolve the plugin from Maven Central
+(Gradle looks there for plugins only if you add it to the plugin repositories):
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id("io.github.pyrlyn.s3-build-cache") version "0.1.0-rc.2"
+}
+```
 
 E2E defaults to image `cgr.dev/chainguard/minio:latest` (official `minio/minio` images no longer pull from Docker Hub). Override with `-De2e.minioImage=...` or `MINIO_IMAGE`. For Colima the Docker socket is picked up automatically.
 

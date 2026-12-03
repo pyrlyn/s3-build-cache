@@ -76,7 +76,7 @@ data class BazelRemoteSettings(
             "bazel-remote:s3://$endpoint/$bucket/$prefix region=${region ?: ""} ssl=${!disableSsl} port=$port upload=$upload"
 
         /**
-         * Same variable names as the dev.pyrlyn.s3-build-cache example, mapped onto bazel-remote's env
+         * Same variable names as the io.github.pyrlyn.s3-build-cache example, mapped onto bazel-remote's env
          * names. Only access_key passes keys; error messages name the variables, never their values.
          */
         fun credentialEnv(authMethod: String, source: Map<String, String>): Map<String, String> {
