@@ -5,7 +5,7 @@ pluginManagement {
 }
 
 plugins {
-    id("dev.pyrlyn.s3-build-cache")
+    id("io.github.pyrlyn.s3-build-cache")
 }
 
 val isCi = System.getenv("CI") != null

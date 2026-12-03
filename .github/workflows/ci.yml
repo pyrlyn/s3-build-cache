@@ -75,8 +75,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Only the GitHub Packages repository: plain `publish` would also try the Maven Central one
+      # (added by com.vanniktech.maven.publish), which is handled by publish-central.yml.
       - name: Publish to GitHub Packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew --no-daemon publish
+        run: ./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository

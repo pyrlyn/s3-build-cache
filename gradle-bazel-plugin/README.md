@@ -2,7 +2,7 @@
 
 A small Gradle plugin that runs explicit Bazel targets from Gradle and exposes their output
 files as ordinary Gradle task outputs / artifacts, with an optional Bazel remote cache backed by
-the same S3-compatible bucket that `dev.pyrlyn.s3-build-cache` uses.
+the same S3-compatible bucket that `io.github.pyrlyn.s3-build-cache` uses.
 
 It is **not** a Bazel migration tool and does not model Kotlin Multiplatform. It is a bridge for
 "build this one thing with Bazel, consume the file in Gradle".
@@ -175,7 +175,7 @@ does not change the cache identity, so switching it does not invalidate tasks.
 
 Same bucket, **not** the same keys: Gradle's cache entries and Bazel's AC/CAS entries use
 unrelated key schemes. Sharing a bucket (with distinct prefixes) saves infrastructure, it does not
-make a Gradle-built JAR reusable by Bazel or vice versa. Eviction by `dev.pyrlyn.s3-build-cache`
+make a Gradle-built JAR reusable by Bazel or vice versa. Eviction by `io.github.pyrlyn.s3-build-cache`
 applies only to its own prefix.
 
 **Read-only by default, in both modes.** Unless `bazel.remoteUpload` is true, Bazel gets

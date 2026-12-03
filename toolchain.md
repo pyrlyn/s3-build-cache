@@ -17,6 +17,7 @@
 | Package | Where | Source | Why here |
 | --- | --- | --- | --- |
 | org.jetbrains.kotlin.jvm | local | https://github.com/JetBrains/kotlin | Kotlin compiler plugin |
+| com.vanniktech.maven.publish | local | https://github.com/vanniktech/gradle-maven-publish-plugin | Signed publishing to Maven Central (Central Portal), sources and javadoc jars |
 | software.amazon.awssdk:s3, apache-client | local | https://github.com/aws/aws-sdk-java-v2 | S3 client of the build cache; S3 assertions in e2e |
 | org.junit:junit-bom | local | https://github.com/junit-team/junit-framework | Tests |
 | io.mockk:mockk | local | https://github.com/mockk/mockk | Unit test mocks |
@@ -36,3 +37,5 @@
 | --- | --- | --- | --- |
 | actions/checkout, actions/setup-java, actions/upload-artifact | CI | https://github.com/actions | Build, test, artifacts |
 | jdx/mise-action | CI | https://github.com/jdx/mise-action | Installs the `mise.toml` tools for e2e |
+
+The Maven Central workflow (`.github/workflows/publish-central.yml`) uses the same `actions/checkout` and `actions/setup-java`.

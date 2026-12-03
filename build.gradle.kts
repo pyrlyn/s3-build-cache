@@ -2,12 +2,13 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     `java-gradle-plugin`
-    `maven-publish`
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.maven.publish)
 }
 
-group = "dev.pyrlyn"
-version = "0.1.0"
+// Coordinates and POM metadata come from gradle.properties (GROUP, VERSION_NAME, POM_*).
+group = providers.gradleProperty("GROUP").get()
+version = providers.gradleProperty("VERSION_NAME").get()
 
 repositories { mavenCentral() }
 
@@ -54,7 +55,7 @@ testing {
 gradlePlugin {
     plugins {
         create("s3BuildCache") {
-            id = "dev.pyrlyn.s3-build-cache"
+            id = "io.github.pyrlyn.s3-build-cache"
             implementationClass = "dev.pyrlyn.s3buildcache.S3BuildCachePlugin"
         }
     }

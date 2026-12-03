@@ -13,7 +13,7 @@ bazel {
     remoteUpload.set(providers.environmentVariable("CI").map { true }.orElse(false))
 
     // Option B: let the plugin run bazel-remote for the duration of the build, proxying to the
-    // same S3-compatible bucket as dev.pyrlyn.s3-build-cache but under its own prefix.
+    // same S3-compatible bucket as io.github.pyrlyn.s3-build-cache but under its own prefix.
     // Credentials are read by bazel-remote from S3_CACHE_ACCESS_KEY_ID / S3_CACHE_SECRET_ACCESS_KEY.
     bazelRemote {
         enabled.set(providers.environmentVariable("S3_CACHE_BUCKET").map { true }.orElse(false))
