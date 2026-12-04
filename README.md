@@ -93,7 +93,7 @@ cd example && ../gradlew help   # verify the plugin resolves
 ## Publishing
 
 The S3 build cache plugin is published as `io.github.pyrlyn:s3-build-cache` with the plugin marker for `io.github.pyrlyn.s3-build-cache`.
-The experimental `:gradle-bazel-plugin` keeps its own coordinates (`dev.pyrlyn:gradle-bazel-plugin`) and goes to GitHub Packages only.
+The experimental `:gradle-bazel-plugin` is published as `io.github.pyrlyn:gradle-bazel-plugin` with the plugin marker for `io.github.pyrlyn.gradle-bazel`, and goes to GitHub Packages only (not Maven Central).
 
 | Target | When |
 |---|---|
@@ -124,4 +124,4 @@ E2E defaults to image `cgr.dev/chainguard/minio:latest` (official `minio/minio` 
 
 ## Gradle -> Bazel bridge
 
-See [`gradle-bazel-plugin/`](gradle-bazel-plugin/README.md) for a separate plugin (`dev.pyrlyn.gradle-bazel`) that runs Bazel targets from Gradle with an optional S3-backed Bazel remote cache. It does not change this plugin.
+See [`gradle-bazel-plugin/`](gradle-bazel-plugin/README.md) for a separate plugin (`io.github.pyrlyn.gradle-bazel`) that runs Bazel targets from Gradle with an optional S3-backed Bazel remote cache. It does not change this plugin.

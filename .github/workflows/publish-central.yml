@@ -2,7 +2,7 @@ name: Publish to Maven Central
 
 # Runs when a release tag is pushed. The tag must equal v<VERSION_NAME> from gradle.properties
 # (Maven Central releases are immutable, so a pre-release tag such as v0.1.0-rc.1 must not publish 0.1.0).
-# Publishes only the root plugin (io.github.pyrlyn:s3-build-cache); :gradle-bazel-plugin is not part of it.
+# Publishes only the root plugin (io.github.pyrlyn:s3-build-cache); :gradle-bazel-plugin (io.github.pyrlyn.gradle-bazel) is not part of it.
 on:
   push:
     tags: ["v*"]
