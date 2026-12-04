@@ -1,5 +1,5 @@
 pluginManagement {
-    // Resolves dev.pyrlyn.gradle-bazel from this repository (the root build includes :gradle-bazel-plugin).
+    // Resolves io.github.pyrlyn.gradle-bazel from this repository (the root build includes :gradle-bazel-plugin).
     includeBuild("../..")
 }
 

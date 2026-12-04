@@ -7,8 +7,10 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
 }
 
-group = "dev.pyrlyn"
-version = "0.1.0"
+// Coordinates come from gradle.properties (GROUP, VERSION_NAME).
+// This module is not published to Maven Central (plain maven-publish / GitHub Packages only).
+group = providers.gradleProperty("GROUP").get()
+version = providers.gradleProperty("VERSION_NAME").get()
 
 repositories { mavenCentral() }
 
@@ -54,7 +56,7 @@ gradlePlugin {
     testSourceSets(sourceSets["test"], sourceSets["e2eTest"])
     plugins {
         create("gradleBazel") {
-            id = "dev.pyrlyn.gradle-bazel"
+            id = "io.github.pyrlyn.gradle-bazel"
             implementationClass = "dev.pyrlyn.gradlebazel.GradleBazelPlugin"
             displayName = "Gradle -> Bazel bridge"
             description = "Runs explicit Bazel targets from Gradle and exports their outputs, with an optional S3-backed Bazel remote cache."

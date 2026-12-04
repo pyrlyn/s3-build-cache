@@ -1,4 +1,4 @@
-# dev.pyrlyn.gradle-bazel
+# io.github.pyrlyn.gradle-bazel
 
 A small Gradle plugin that runs explicit Bazel targets from Gradle and exposes their output
 files as ordinary Gradle task outputs / artifacts, with an optional Bazel remote cache backed by
@@ -12,7 +12,7 @@ It is **not** a Bazel migration tool and does not model Kotlin Multiplatform. It
 ```kotlin
 import dev.pyrlyn.gradlebazel.BazelBuild
 
-plugins { id("dev.pyrlyn.gradle-bazel") }
+plugins { id("io.github.pyrlyn.gradle-bazel") }
 
 bazel {
     workspaceDirectory.set(layout.projectDirectory.dir("bazel"))  // default: project dir
@@ -36,8 +36,8 @@ dependencies { implementation(files(bazelLib.map { it.outputDirectory.file("hell
 
 Outputs land in `build/bazel/<taskName>/` (override with `outputDirectory`).
 
-Published to GitHub Packages as `dev.pyrlyn:gradle-bazel-plugin` with the plugin marker
-`dev.pyrlyn.gradle-bazel` (Maven repo `https://maven.pkg.github.com/pyrlyn/s3-build-cache`).
+Published to GitHub Packages as `io.github.pyrlyn:gradle-bazel-plugin` with the plugin marker
+`io.github.pyrlyn.gradle-bazel` (Maven repo `https://maven.pkg.github.com/pyrlyn/s3-build-cache`).
 
 ## How it works
 

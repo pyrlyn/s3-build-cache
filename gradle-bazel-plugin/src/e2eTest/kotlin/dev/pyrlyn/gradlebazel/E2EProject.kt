@@ -48,7 +48,7 @@ class E2EProject(val dir: File, private val bazelExtension: String = "", private
         File(dir, "build.gradle.kts").writeText(
             """
             import dev.pyrlyn.gradlebazel.BazelBuild
-            plugins { id("dev.pyrlyn.gradle-bazel") }
+            plugins { id("io.github.pyrlyn.gradle-bazel") }
             bazel {
                 workspaceDirectory.set(layout.projectDirectory.dir("ws"))
                 executable.set("$bazelisk")

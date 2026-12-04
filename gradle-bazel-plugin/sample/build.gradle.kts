@@ -1,7 +1,7 @@
 import dev.pyrlyn.gradlebazel.BazelBuild
 
 plugins {
-    id("dev.pyrlyn.gradle-bazel")
+    id("io.github.pyrlyn.gradle-bazel")
 }
 
 bazel {
