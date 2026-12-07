@@ -36,7 +36,7 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    # Real MinIO (Testcontainers) for both plugins; real Bazel and bazel-remote for gradle-bazel.
+    # Real MinIO and Gradle TestKit.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,10 +47,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      # Installs bazelisk and bazel-remote at the versions pinned in mise.toml.
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          version: "2026.11.14"
+      - name: Verify Docker is available
+        run: docker info
       - name: E2E tests
         run: ./gradlew --no-daemon e2eTest
       - name: Upload e2e reports

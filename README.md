@@ -83,8 +83,8 @@ Without `maxSizeBytes` the plugin deletes nothing. Configure a bucket lifecycle 
 
 ## Build
 ```
-./gradlew build                 # compile and unit tests (MockK + in-process fake S3)
-./gradlew e2eTest               # e2e: real MinIO (Testcontainers), plus real Bazel/bazel-remote for gradle-bazel; skipped without Docker or tools (`mise install`)
+./gradlew build                 # unit tests and real Gradle TestKit cache restoration using an in-process fake S3
+./gradlew e2eTest               # e2e: real MinIO (Testcontainers); Docker required in CI
 ./gradlew publishToMavenLocal   # local Maven publish
 ./gradlew publish               # publish to GitHub Packages (CI; needs credentials)
 cd example && ../gradlew help   # verify the plugin resolves
@@ -93,7 +93,6 @@ cd example && ../gradlew help   # verify the plugin resolves
 ## Publishing
 
 The S3 build cache plugin is published as `io.github.pyrlyn:s3-build-cache` with the plugin marker for `io.github.pyrlyn.s3-build-cache`.
-The experimental `:gradle-bazel-plugin` is published as `io.github.pyrlyn:gradle-bazel-plugin` with the plugin marker for `io.github.pyrlyn.gradle-bazel`, and goes to GitHub Packages only (not Maven Central).
 
 | Target | When |
 |---|---|
@@ -121,7 +120,3 @@ plugins {
 ```
 
 E2E defaults to image `cgr.dev/chainguard/minio:latest` (official `minio/minio` images no longer pull from Docker Hub). Override with `-De2e.minioImage=...` or `MINIO_IMAGE`. For Colima the Docker socket is picked up automatically.
-
-## Gradle -> Bazel bridge
-
-See [`gradle-bazel-plugin/`](gradle-bazel-plugin/README.md) for a separate plugin (`io.github.pyrlyn.gradle-bazel`) that runs Bazel targets from Gradle with an optional S3-backed Bazel remote cache. It does not change this plugin.

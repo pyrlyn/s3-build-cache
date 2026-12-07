@@ -102,6 +102,26 @@ class MinioE2ETest {
         service { prefix = "shared/" }.use { projectB -> assertArrayEquals(data, load(projectB, h)) }
     }
 
+    @Test fun `different prefixes do not share entries`() {
+        val h = uniqueHash()
+        val data = Random.nextBytes(512)
+        service { prefix = "namespace-a/" }.use { it.store(key(h), writer(data)) }
+        service { prefix = "namespace-b/" }.use { assertEquals(null, load(it, h)) }
+        service { prefix = "namespace-a/" }.use { assertArrayEquals(data, load(it, h)) }
+    }
+
+    @Test fun `read-only instance restores entries without storing new ones`() {
+        val h = uniqueHash()
+        val missing = uniqueHash()
+        val data = Random.nextBytes(512)
+        service { prefix = "readonly/" }.use { it.store(key(h), writer(data)) }
+        service { prefix = "readonly/"; isPush = false }.use {
+            assertArrayEquals(data, load(it, h))
+            it.store(key(missing), writer(data))
+            assertEquals(null, load(it, missing))
+        }
+    }
+
     @Test fun `multipart upload above threshold roundtrips`() {
         val data = Random.nextBytes((13 * mib).toInt())
         val h = uniqueHash()
