@@ -35,6 +35,7 @@ testing {
             useJUnitJupiter(libs.versions.junit)
             dependencies {
                 implementation(libs.mockk)
+                implementation(gradleTestKit())
             }
         }
         register<JvmTestSuite>("e2eTest") {
@@ -42,6 +43,7 @@ testing {
             dependencies {
                 implementation(project())
                 implementation(gradleApi())
+                implementation(gradleTestKit())
                 implementation(platform(libs.awssdk.bom))
                 implementation(libs.awssdk.s3)
                 implementation(platform(libs.testcontainers.bom))
@@ -53,6 +55,7 @@ testing {
 }
 
 gradlePlugin {
+    testSourceSets(sourceSets["test"], sourceSets["e2eTest"])
     plugins {
         create("s3BuildCache") {
             id = "io.github.pyrlyn.s3-build-cache"
@@ -61,7 +64,7 @@ gradlePlugin {
     }
 }
 
-// Shared by both plugins (root and :gradle-bazel-plugin).
+// E2E runtime and publishing configuration.
 allprojects {
     tasks.withType<Test>().matching { it.name == "e2eTest" }.configureEach {
         // Colima exposes Docker on a non-default socket; point Testcontainers at it if present.

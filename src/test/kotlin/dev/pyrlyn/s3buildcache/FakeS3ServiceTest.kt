@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
 /** Minimal in-memory path-style S3 server: GET/PUT/HEAD on /<bucket>/<key>. */
-private class FakeS3 {
+internal class FakeS3 {
     val objects = ConcurrentHashMap<String, ByteArray>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
