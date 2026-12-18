@@ -5,3 +5,5 @@ logs/
 .kotlin/
 example/.gradle/
 example/build/
+.obsidian/workspace*.json
+.obsidian/cache
