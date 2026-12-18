@@ -15,6 +15,9 @@ data class S3CacheOptions(
 ) {
     init {
         require(multipartPartSizeBytes >= MIN_PART_SIZE) { "multipartPartSizeBytes must be >= 5 MiB" }
+        require(multipartPartSizeBytes <= Int.MAX_VALUE.toLong()) {
+            "multipartPartSizeBytes must be <= ${Int.MAX_VALUE} bytes for a JVM byte buffer"
+        }
         require(multipartThresholdBytes >= multipartPartSizeBytes) {
             "multipartThresholdBytes must be >= multipartPartSizeBytes"
         }

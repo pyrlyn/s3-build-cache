@@ -25,7 +25,7 @@ Entries are stored as objects `<prefix><cache-key hash>`. If the store is unreac
 | `apiCallTimeoutMs` / `apiCallAttemptTimeoutMs` | `300000` / `120000` | overall call / single-attempt timeout; retries use STANDARD mode |
 | `requestChecksumCalculation` | `WHEN_SUPPORTED` | `WHEN_REQUIRED` for older S3-compatible servers |
 | `multipartThresholdBytes` | 16 MiB | multipart upload above this size |
-| `multipartPartSizeBytes` | 8 MiB | part size, minimum 5 MiB |
+| `multipartPartSizeBytes` | 8 MiB | part size, 5 MiB through 2 GiB minus one byte |
 | `maxSizeBytes` / `maxSizeMb` | `null` | prefix size limit; `null` disables eviction |
 | `lruRefreshAfterMs` | 1 h | see “Eviction” |
 
