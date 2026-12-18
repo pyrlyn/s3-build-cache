@@ -21,10 +21,11 @@ class S3BuildCacheServiceFactory : BuildCacheServiceFactory<S3BuildCache> {
         describer: BuildCacheServiceFactory.Describer,
     ): BuildCacheService {
         val bucket = requireNotNull(config.bucket) { "s3 build cache: 'bucket' is not set" }
+        require(bucket.isNotBlank()) { "s3 build cache: 'bucket' must not be blank" }
         val checksum = parseChecksumCalculation(config.requestChecksumCalculation)
 
         describer.type("S3")
-            .config("endpoint", config.endpoint ?: "aws-default")
+            .config("endpoint", config.endpoint?.let(::redactUserInfo) ?: "aws-default")
             .config("bucket", bucket)
             .config("region", config.region)
             .config("prefix", config.prefix)
@@ -57,13 +58,44 @@ class S3BuildCacheServiceFactory : BuildCacheServiceFactory<S3BuildCache> {
             lruRefreshAfterMs = config.lruRefreshAfterMs,
         )
 
+        /** Hides "user:password@" credentials in an endpoint URL before reporting it to Gradle. */
+        fun redactUserInfo(endpoint: String): String = endpoint.replace(USER_INFO, "$1***@")
+
+        private val USER_INFO = Regex("^([A-Za-z][A-Za-z0-9+.\\-]*://)[^/?#]*@")
+
         fun buildClient(config: S3BuildCache, checksum: RequestChecksumCalculation): S3Client {
             val keyId = config.accessKeyId
             val secret = config.secretAccessKey
+            require((keyId == null) == (secret == null)) {
+                "s3 build cache: 'accessKeyId' and 'secretAccessKey' must be set together"
+            }
+            require(keyId == null || (keyId.isNotBlank() && !secret.isNullOrBlank())) {
+                "s3 build cache: 'accessKeyId' and 'secretAccessKey' must not be blank"
+            }
             val credentials = if (keyId != null && secret != null) {
                 StaticCredentialsProvider.create(AwsBasicCredentials.create(keyId, secret))
             } else {
                 DefaultCredentialsProvider.builder().build()
+            }
+            val endpoint = config.endpoint
+            require(endpoint == null || endpoint.isNotBlank()) {
+                "s3 build cache: 'endpoint' must not be blank"
+            }
+            val endpointUri = endpoint?.let {
+                val uri = try {
+                    URI(it)
+                } catch (e: java.net.URISyntaxException) {
+                    throw IllegalArgumentException(
+                        "s3 build cache: 'endpoint' is not a valid URI: '$it'",
+                        e,
+                    )
+                }
+                require(
+                    uri.scheme?.lowercase() in setOf("http", "https"),
+                ) {
+                    "s3 build cache: 'endpoint' must start with http:// or https://, got '$it'"
+                }
+                uri
             }
             val http = ApacheHttpClient.builder()
                 .maxConnections(config.maxConnections)
@@ -83,7 +115,7 @@ class S3BuildCacheServiceFactory : BuildCacheServiceFactory<S3BuildCache> {
                 .forcePathStyle(config.pathStyle)
                 .requestChecksumCalculation(checksum)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_SUPPORTED)
-                .apply { config.endpoint?.let { endpointOverride(URI.create(it)) } }
+                .apply { endpointUri?.let { endpointOverride(it) } }
                 .build()
         }
     }

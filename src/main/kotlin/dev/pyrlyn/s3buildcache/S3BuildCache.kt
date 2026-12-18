@@ -44,7 +44,18 @@ abstract class S3BuildCache : AbstractBuildCache() {
     /** Convenience view of [maxSizeBytes] in MiB. */
     var maxSizeMb: Long?
         get() = maxSizeBytes?.div(MIB)
-        set(value) { maxSizeBytes = value?.times(MIB) }
+        set(value) {
+            maxSizeBytes = value?.let {
+                try {
+                    Math.multiplyExact(it, MIB)
+                } catch (e: ArithmeticException) {
+                    throw IllegalArgumentException(
+                        "maxSizeMb is too large to convert to bytes: $it",
+                        e,
+                    )
+                }
+            }
+        }
     /** On a hit, refresh LastModified only if the entry is older than this (limits copy cost). */
     var lruRefreshAfterMs: Long = 3_600_000
 
