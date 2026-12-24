@@ -171,6 +171,34 @@ class S3BuildCacheServiceMockTest {
         assertEquals(listOf("p/a"), del.captured.delete().objects().map { it.key() })
     }
 
+    @Test fun `eviction ignores objects under nested prefixes and sibling namespaces`() {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val page = ListObjectsV2Response.builder().isTruncated(false)
+            .contents(
+                // Another cache with its own quota under a nested prefix: oldest and large.
+                S3Object.builder().key("p/team-b/0ld").size(1000).lastModified(now.minusSeconds(900)).build(),
+                S3Object.builder().key("p/a").size(40).lastModified(now.minusSeconds(300)).build(),
+                S3Object.builder().key("p/b").size(40).lastModified(now.minusSeconds(200)).build(),
+            ).build()
+        every { client.listObjectsV2(any<ListObjectsV2Request>()) } returns page
+        every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
+        val del = slot<DeleteObjectsRequest>()
+        every { client.deleteObjects(capture(del)) } returns DeleteObjectsResponse.builder().build()
+
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 50)).store(key("x"), writer(ByteArray(1)))
+
+        assertEquals(listOf("p/a"), del.captured.delete().objects().map { it.key() })
+    }
+
+    @Test fun `only direct children of the prefix count as entries`() {
+        assertTrue(S3BuildCacheService.isEntryKey("p/", "p/0123abcd"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/sub/0123abcd"))
+        assertFalse(S3BuildCacheService.isEntryKey("cache", "cache-old/0123abcd"))
+        assertTrue(S3BuildCacheService.isEntryKey("", "0123abcd"))
+        assertFalse(S3BuildCacheService.isEntryKey("", "other/0123abcd"))
+    }
+
     @Test fun `eviction failure does not fail store`() {
         every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
         every { client.listObjectsV2(any<ListObjectsV2Request>()) } throws S3Exception.builder().statusCode(500).build()

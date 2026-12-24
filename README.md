@@ -67,7 +67,7 @@ Matching tasks with the same inputs get the same key, so the cache is shared. Di
 - `endpoint = "http://host:9000"`, `region = "us-east-1"`, `pathStyle = true`.
 
 ## Eviction (optional)
-`maxSizeMb = 5000` (or `maxSizeBytes`) turns on eviction: after each successful store the plugin lists objects under the prefix (`ListObjectsV2` with pagination), sums sizes, and deletes the oldest by `LastModified` (`DeleteObjects` in batches of up to 1000) until under the limit.
+`maxSizeMb = 5000` (or `maxSizeBytes`) turns on eviction: after each successful store the plugin lists objects under the prefix (`ListObjectsV2` with pagination), sums sizes, and deletes the oldest by `LastModified` (`DeleteObjects` in batches of up to 1000) until under the limit. Only direct entries `<prefix><hash>` count: objects under a nested prefix (another cache with its own quota, such as `gradle-cache/team-b/`) or in a sibling namespace are never counted or deleted.
 
 S3 has no access time, so LRU is approximate: on a hit, if the entry is older than `lruRefreshAfterMs` (default 1 h), the plugin refreshes `LastModified` by copying the object onto itself (`CopyObject`, `REPLACE`). The threshold limits extra requests.
 
