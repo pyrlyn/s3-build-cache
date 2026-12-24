@@ -71,6 +71,19 @@ class FactoryTest {
         assertThrows<IllegalArgumentException> { S3BuildCacheServiceFactory.parseChecksumCalculation("ALWAYS") }
     }
 
+    @Test fun `part size beyond JVM buffer range is rejected`() {
+        val tooLarge = Int.MAX_VALUE.toLong() + 1
+        assertThrows<IllegalArgumentException> {
+            S3CacheOptions(multipartPartSizeBytes = tooLarge, multipartThresholdBytes = tooLarge)
+        }
+    }
+
+    @Test fun `largest representable part size remains valid`() {
+        val max = Int.MAX_VALUE.toLong()
+        val options = S3CacheOptions(multipartPartSizeBytes = max, multipartThresholdBytes = max)
+        assertEquals(max, options.multipartPartSizeBytes)
+    }
+
     @Test fun `part size below 5 MiB rejected`() {
         assertThrows<IllegalArgumentException> { S3CacheOptions(multipartPartSizeBytes = 1024) }
     }
