@@ -90,6 +90,8 @@ Without `maxSizeBytes` the plugin deletes nothing. Configure a bucket lifecycle 
 cd example && ../gradlew help   # verify the plugin resolves
 ```
 
+CI (`.github/workflows/ci.yml`) runs `build` and `e2eTest`. A pull request starts it once, when it is opened or marked ready for review. Comment `/ci` or `run ci` on the pull request to run it for the last commit; this needs write access.
+
 ## Publishing
 
 The S3 build cache plugin is published as `io.github.pyrlyn:s3-build-cache` with the plugin marker for `io.github.pyrlyn.s3-build-cache`.

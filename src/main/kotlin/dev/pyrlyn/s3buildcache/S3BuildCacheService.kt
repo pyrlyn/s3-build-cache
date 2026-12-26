@@ -93,7 +93,9 @@ class S3BuildCacheService(
         val objectKey = objectKey(key)
         val size = writer.size
         try {
-            if (size >= options.multipartThresholdBytes) {
+            // A single PUT buffers the whole entry in a byte array, so entries too large for one
+            // (> Int.MAX_VALUE - 8 bytes) must use multipart even if the threshold is set higher.
+            if (size >= options.multipartThresholdBytes || size > MAX_SINGLE_PUT_BYTES) {
                 val tmp = Files.createTempFile(options.tempDir ?: defaultTempDir(), "s3-build-cache-", ".bin")
                 try {
                     Files.newOutputStream(tmp).use { writer.writeTo(it) }
@@ -199,6 +201,9 @@ class S3BuildCacheService(
 
     companion object {
         const val CONTENT_TYPE = "application/vnd.gradle.build-cache-artifact.v2"
+
+        /** Largest array the JVM can allocate (Integer.MAX_VALUE - 8); bigger ones use multipart. */
+        const val MAX_SINGLE_PUT_BYTES: Long = Int.MAX_VALUE.toLong() - 8
 
         /** Pure content-addressed key: prefix + Gradle key hash only. */
         fun objectKey(prefix: String, key: BuildCacheKey): String = prefix + key.hashCode
