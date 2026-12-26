@@ -34,10 +34,13 @@ limit (`maxSizeBytes`, with `maxSizeMb` as a view of the same value in MiB) and
 
 - `createBuildCacheService(config, describer)`: checks `bucket`, describes the cache and returns
   an `S3BuildCacheService`.
+- `redactUserInfo(endpoint)`: masks a user name and password in the endpoint URL for that
+  description.
 - `parseChecksumCalculation(value)`: accepts `WHEN_SUPPORTED` or `WHEN_REQUIRED` (case and
   surrounding spaces ignored) and throws `IllegalArgumentException` otherwise.
 - `optionsFrom(config, checksum)`: builds the `S3CacheOptions`.
-- `buildClient(config, checksum)`: builds the `S3Client`; see
+- `buildClient(config, checksum)`: checks the credentials and the endpoint and builds the
+  `S3Client`; see
   [[Architecture#Client configuration]].
 
 Depends on the AWS SDK (`s3`, `apache-client`).
@@ -82,6 +85,7 @@ Jupiter.
 | [FactoryTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/FactoryTest.kt) | Defaults, `maxSizeMb`, the factory and its description, missing bucket, checksum parsing, part size validation. |
 | [S3BuildCacheServiceMockTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/S3BuildCacheServiceMockTest.kt) | The service against a mocked `S3Client` (MockK): keys, hits and misses, errors, single and multipart stores, abort on failure, eviction, refresh. |
 | [FakeS3ServiceTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/FakeS3ServiceTest.kt) | The service through the real SDK against `FakeS3`, an in-memory path-style S3 server (GET, PUT, HEAD) defined in the same file. |
+| [QaSweepRegressionTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/QaSweepRegressionTest.kt) | Rejected settings (blank bucket, half-set or blank credentials, bad endpoint, `maxSizeMb` overflow), the endpoint masked in the description, multipart for entries larger than a byte array. |
 | [GradleCacheIntegrationTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/GradleCacheIntegrationTest.kt) | Real Gradle builds through TestKit against `FakeS3`: an output is restored from the cache only with matching inputs and prefix. |
 
 **`e2eTest`** in [src/e2eTest/kotlin](../src/e2eTest/kotlin), run by `./gradlew e2eTest`:

@@ -14,15 +14,16 @@ The full list with sources is in [toolchain.md](../toolchain.md).
 - **JDK 21 or newer.** [settings.gradle.kts](../settings.gradle.kts) stops the build on an older
   JDK. No Gradle toolchain is pinned, so the build uses the JDK that runs Gradle. CI uses
   Temurin 21.
-- **Gradle 9.8.2** through the wrapper (`./gradlew`).
-- **Kotlin 2.4.21**, with API and language version 2.2 so the plugin loads in Gradle 9.x.
+- **Gradle** through the wrapper (`./gradlew`); the version is in
+  [gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties).
+- **Kotlin**, with API and language version 2.2 so the plugin loads in Gradle 9.x.
 - **Docker** for the end-to-end suite only. On macOS with Colima,
   [build.gradle.kts](../build.gradle.kts) points Testcontainers at the Colima socket when
   `DOCKER_HOST` is not set.
 
-Library versions are in [gradle/libs.versions.toml](../gradle/libs.versions.toml): AWS SDK 2.57.8,
-JUnit 6.1.3, MockK 1.14.11, Testcontainers 2.0.5 and the `com.vanniktech.maven.publish` plugin
-0.37.0. Renovate ([renovate.json](../renovate.json)) keeps them current.
+The versions of Kotlin, the AWS SDK, JUnit, MockK, Testcontainers and the
+`com.vanniktech.maven.publish` plugin are in
+[gradle/libs.versions.toml](../gradle/libs.versions.toml). Renovate ([renovate.json](../renovate.json)) keeps them current.
 
 ## Commands
 
@@ -48,14 +49,21 @@ What each test file covers is listed in [[Modules#Test suites]].
 
 ## Continuous integration
 
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on pushes to `main`, on tags `v*`
-and on pull requests to `main`. All jobs use `ubuntu-latest` and Temurin 21.
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on pushes to `main` and on tags
+`v*`. A pull request to `main` starts it once, when it is opened, reopened or marked ready for
+review; drafts and later pushes start nothing. Comment `/ci` or `run ci` on the pull request to
+run it for the last commit
+([.github/workflows/ci-command.yml](../.github/workflows/ci-command.yml)). The build jobs use
+`ubuntu-latest` and Temurin 21.
 
 | Job | What it runs |
 | --- | --- |
 | `build` | `./gradlew --no-daemon build`, then uploads `build/libs/*.jar` as an artifact. |
 | `e2e` | `docker info`, then `./gradlew --no-daemon e2eTest`; uploads the test reports on failure. |
 | `publish` | Only on a push to `main` or a `v*` tag, after `build` and `e2e`: `./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository`. |
+| `manual-result` | Only on a manual run, after `build` and `e2e`: copies the result to the commit. |
+
+`build` and `e2e` run side by side, and a failure in one stops the run.
 
 ## Publishing
 

@@ -30,10 +30,11 @@ flowchart LR
 - **`S3BuildCache`** is the configuration object the build script fills in. It extends Gradle's
   `AbstractBuildCache`, so `isEnabled` and `isPush` come from Gradle; the class adds `isPull` and
   the S3 settings.
-- **`S3BuildCacheServiceFactory`** turns a configuration into a running service. It requires
+- **`S3BuildCacheServiceFactory`** turns a configuration into a running service. It checks
   `bucket`, parses the checksum mode, describes the cache to Gradle (type `S3` plus endpoint,
-  bucket, region, prefix, path style, pull, checksum mode and size limit), builds the `S3Client`
-  and copies the runtime settings into `S3CacheOptions`.
+  bucket, region, prefix, path style, pull, checksum mode and size limit; a user name and
+  password inside the endpoint URL are masked), checks the credentials and the endpoint, builds
+  the `S3Client` and copies the runtime settings into `S3CacheOptions`.
 - **`S3CacheOptions`** is a plain data class with the settings the service needs at run time. It
   validates them in its constructor. Keeping it separate from the Gradle configuration lets the
   tests build a service without Gradle.
@@ -55,7 +56,8 @@ flowchart LR
 
 1. If push is off, return without calling S3.
 2. An entry smaller than `multipartThresholdBytes` is written to memory and sent with one
-   `PutObject`.
+   `PutObject`. An entry that does not fit in one byte array (about 2 GiB) takes the multipart
+   path even when the threshold is set higher.
 3. A larger entry is first written to a temporary file (in the JVM's `java.io.tmpdir` unless the
    options name another directory), then uploaded in parts of `multipartPartSizeBytes`. If any
    step fails, the upload is aborted with `AbortMultipartUpload` and the error is rethrown. The
@@ -87,15 +89,15 @@ Eviction never fails a build. Any error is logged as a warning.
 
 `S3BuildCacheServiceFactory.buildClient` builds a synchronous `S3Client`:
 
-- Credentials: static when both `accessKeyId` and `secretAccessKey` are set, otherwise the AWS
-  default provider chain.
+- Credentials: static when `accessKeyId` and `secretAccessKey` are set, the AWS default provider
+  chain when neither is. One without the other, or a blank value, is an error.
 - HTTP: the pooled Apache client with the configured connection limit, connect and socket
   timeouts and connection time to live. The Netty client is excluded from the dependencies
   because only the async client needs it.
 - Timeouts and retries: an overall API call timeout, a per-attempt timeout and the `STANDARD`
   retry mode.
 - Addressing: the region, path style when requested, and an endpoint override when `endpoint` is
-  set.
+  set. The endpoint must be an `http` or `https` URL.
 - Checksums: request checksum calculation as configured; response validation is always
   `WHEN_SUPPORTED`. With `WHEN_SUPPORTED` requests, multipart uploads also carry CRC32 per part.
 

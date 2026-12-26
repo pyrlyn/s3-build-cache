@@ -66,7 +66,7 @@ The properties of `S3BuildCache` and their defaults, from
 | `endpoint` | `null` | Custom endpoint URL; `null` means AWS. |
 | `bucket` | `null` | Required. |
 | `region` | `us-east-1` | Bucket region. |
-| `accessKeyId`, `secretAccessKey` | `null` | Static credentials; both must be set to be used. |
+| `accessKeyId`, `secretAccessKey` | `null` | Static credentials: set both, or neither to use the AWS default chain. |
 | `pathStyle` | `false` | Path-style addressing. |
 | `prefix` | `gradle-cache/` | Namespace for the entries. |
 | `isPull` | `true` | Read from the cache. |
@@ -76,7 +76,7 @@ The properties of `S3BuildCache` and their defaults, from
 | `connectionTimeToLiveMs` | `60000` | Lifetime of a pooled connection. |
 | `apiCallTimeoutMs`, `apiCallAttemptTimeoutMs` | `300000`, `120000` | Whole call and single attempt. |
 | `requestChecksumCalculation` | `WHEN_SUPPORTED` | Or `WHEN_REQUIRED`. |
-| `multipartThresholdBytes` | 16 MiB | Entries of this size or larger use multipart upload. |
+| `multipartThresholdBytes` | 16 MiB | Entries of this size or larger use multipart upload; so does any entry too large for one in-memory `PUT` (about 2 GiB). |
 | `multipartPartSizeBytes` | 8 MiB | Part size. |
 | `maxSizeBytes`, `maxSizeMb` | `null` | Size limit for the prefix; `null` turns eviction off. |
 | `lruRefreshAfterMs` | `3600000` | Age after which a hit refreshes `LastModified`. |
@@ -85,11 +85,15 @@ The properties of `S3BuildCache` and their defaults, from
 
 A configuration that breaks one of these fails when Gradle creates the cache service:
 
-- `bucket` must be set.
+- `bucket` must be set and not blank.
+- `accessKeyId` and `secretAccessKey` must be set together, and neither may be blank.
+- `endpoint`, when set, must be a valid `http://` or `https://` URL.
 - `requestChecksumCalculation` must be `WHEN_SUPPORTED` or `WHEN_REQUIRED`.
 - `multipartPartSizeBytes` must be at least 5 MiB.
 - `multipartThresholdBytes` must be at least `multipartPartSizeBytes`.
 - `maxSizeBytes` must be positive when set.
+
+A `maxSizeMb` too large to express in bytes is rejected as soon as it is assigned.
 
 ## Sharing a cache
 
