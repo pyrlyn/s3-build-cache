@@ -1,3 +1,9 @@
+# Order: the unit tests and the end-to-end tests on Linux, then, for a push, the package. There is
+# no linter. A failed job stops the rest.
+# A pull request starts CI once, when it is opened or marked ready for review; drafts and later
+# pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the last commit
+# (ci-command.yml). GitHub does not count such a run on the pull request, so `manual-result` copies
+# its result to the commit.
 name: CI
 
 on:
@@ -6,18 +12,25 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
+# A pull request and the manual runs on its branch share a group, so a new run replaces the old one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'push' && github.ref || github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # stop the run when this job fails
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,10 +48,17 @@ jobs:
           path: build/libs/*.jar
           if-no-files-found: error
 
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+
   e2e:
     # Real MinIO and Gradle TestKit.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write # stop the run when this job fails
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +77,9 @@ jobs:
         with:
           name: e2e-reports
           path: "**/build/reports/tests/e2eTest/"
+
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
 
   publish:
     needs: [build, e2e]
@@ -80,3 +103,13 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository
+
+  manual-result:
+    name: manual result
+    needs: [build, e2e]
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
