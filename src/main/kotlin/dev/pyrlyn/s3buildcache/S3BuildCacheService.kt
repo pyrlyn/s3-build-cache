@@ -191,7 +191,9 @@ class S3BuildCacheService(
             val resp = client.listObjectsV2(
                 ListObjectsV2Request.builder().bucket(bucket).prefix(prefix).continuationToken(token).build(),
             )
-            resp.contents().forEach { result += CacheObject(it.key(), it.size(), it.lastModified()) }
+            resp.contents()
+                .filter { isEntryKey(prefix, it.key()) }
+                .forEach { result += CacheObject(it.key(), it.size(), it.lastModified()) }
             token = if (resp.isTruncated == true) resp.nextContinuationToken() else null
         } while (token != null)
         return result
@@ -207,6 +209,18 @@ class S3BuildCacheService(
 
         /** Pure content-addressed key: prefix + Gradle key hash only. */
         fun objectKey(prefix: String, key: BuildCacheKey): String = prefix + key.hashCode
+
+        /** A Gradle cache-key hash as [objectKey] writes it: MD5 in lower-case hex. */
+        private val KEY_HASH = Regex("[0-9a-f]{32}")
+
+        /**
+         * True only for keys this cache writes: `<prefix><Gradle key hash>`. A listing by prefix also
+         * returns objects under nested prefixes (another cache with its own quota, e.g. `cache/` and
+         * `cache/team-b/`), sibling namespaces for a prefix without a trailing slash (`cache` also
+         * matches `cache-old<hash>`) and unrelated files; eviction must never count or delete those.
+         */
+        internal fun isEntryKey(prefix: String, key: String): Boolean =
+            key.startsWith(prefix) && KEY_HASH.matches(key.substring(prefix.length))
 
         private fun defaultTempDir(): Path = Path.of(System.getProperty("java.io.tmpdir"))
 

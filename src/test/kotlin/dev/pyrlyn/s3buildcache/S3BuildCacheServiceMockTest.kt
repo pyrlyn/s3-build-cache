@@ -49,6 +49,9 @@ class S3BuildCacheServiceMockTest {
         AbortableInputStream.create(ByteArrayInputStream(data)),
     )
 
+    /** A key hash in the shape Gradle uses: 32 hex digits. */
+    private fun hash(digit: Char) = digit.toString().repeat(32)
+
     @Test fun `key is prefix plus hash only`() {
         val a = S3BuildCacheService(client, "b", "shared/")
         assertEquals("shared/0123abcd", a.objectKey(key("0123abcd")))
@@ -152,11 +155,11 @@ class S3BuildCacheServiceMockTest {
     @Test fun `eviction lists with pagination and deletes oldest`() {
         val now = Instant.parse("2026-01-01T00:00:00Z")
         val page1 = ListObjectsV2Response.builder().isTruncated(true).nextContinuationToken("t")
-            .contents(S3Object.builder().key("p/a").size(40).lastModified(now.minusSeconds(300)).build()).build()
+            .contents(S3Object.builder().key("p/${hash('a')}").size(40).lastModified(now.minusSeconds(300)).build()).build()
         val page2 = ListObjectsV2Response.builder().isTruncated(false)
             .contents(
-                S3Object.builder().key("p/b").size(40).lastModified(now.minusSeconds(200)).build(),
-                S3Object.builder().key("p/c").size(40).lastModified(now.minusSeconds(100)).build(),
+                S3Object.builder().key("p/${hash('b')}").size(40).lastModified(now.minusSeconds(200)).build(),
+                S3Object.builder().key("p/${hash('c')}").size(40).lastModified(now.minusSeconds(100)).build(),
             ).build()
         val lists = mutableListOf<ListObjectsV2Request>()
         every { client.listObjectsV2(capture(lists)) } answers { if (lists.last().continuationToken() == null) page1 else page2 }
@@ -168,7 +171,45 @@ class S3BuildCacheServiceMockTest {
 
         assertEquals(listOf(null, "t"), lists.map { it.continuationToken() })
         assertEquals("p/", lists.first().prefix())
-        assertEquals(listOf("p/a"), del.captured.delete().objects().map { it.key() })
+        assertEquals(listOf("p/${hash('a')}"), del.captured.delete().objects().map { it.key() })
+    }
+
+    @Test fun `eviction ignores objects under nested prefixes and sibling namespaces`() {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val page = ListObjectsV2Response.builder().isTruncated(false)
+            .contents(
+                // Another cache with its own quota under a nested prefix: oldest and large.
+                S3Object.builder().key("p/team-b/${hash('0')}").size(1000).lastModified(now.minusSeconds(900)).build(),
+                // Not a cache entry at all.
+                S3Object.builder().key("p/backup.zip").size(1000).lastModified(now.minusSeconds(900)).build(),
+                S3Object.builder().key("p/${hash('a')}").size(40).lastModified(now.minusSeconds(300)).build(),
+                S3Object.builder().key("p/${hash('b')}").size(40).lastModified(now.minusSeconds(200)).build(),
+            ).build()
+        every { client.listObjectsV2(any<ListObjectsV2Request>()) } returns page
+        every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
+        val del = slot<DeleteObjectsRequest>()
+        every { client.deleteObjects(capture(del)) } returns DeleteObjectsResponse.builder().build()
+
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 50)).store(key("x"), writer(ByteArray(1)))
+
+        assertEquals(listOf("p/${hash('a')}"), del.captured.delete().objects().map { it.key() })
+    }
+
+    @Test fun `only prefix plus a Gradle key hash counts as an entry`() {
+        val h = "0123456789abcdef0123456789abcdef"
+        assertTrue(S3BuildCacheService.isEntryKey("p/", S3BuildCacheService.objectKey("p/", key(h))))
+        assertTrue(S3BuildCacheService.isEntryKey("", h))
+        assertTrue(S3BuildCacheService.isEntryKey("cache", "cache$h"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/sub/$h"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", h))
+        assertFalse(S3BuildCacheService.isEntryKey("cache", "cache-old/$h"))
+        assertFalse(S3BuildCacheService.isEntryKey("cache", "cache-old$h"))
+        assertFalse(S3BuildCacheService.isEntryKey("", "other/$h"))
+        assertFalse(S3BuildCacheService.isEntryKey("", "backup.zip"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/notes.txt"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/${h}0"))
+        assertFalse(S3BuildCacheService.isEntryKey("p/", "p/${h.uppercase()}"))
     }
 
     @Test fun `eviction failure does not fail store`() {
