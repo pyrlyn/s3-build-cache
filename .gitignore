@@ -7,3 +7,4 @@ example/.gradle/
 example/build/
 .obsidian/workspace*.json
 .obsidian/cache
+ci/cue/.deps/
