@@ -32,3 +32,7 @@ is the map of the vault.
 - [roadmap](../roadmap.md), [ideas](../ideas.md) and [plan/](../plan): planned work.
 - [AGENTS](../AGENTS.md): repository rules, including the documentation rule.
 - [brand/README](../brand/README.md): the logo files and how to use them.
+
+## Review notes
+
+- [[2026-12-27-review-notes|Review notes (Dec 27)]]: remarks from the review of Dec 27, 2026.
