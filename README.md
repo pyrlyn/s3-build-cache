@@ -1,3 +1,6 @@
+> [!WARNING]
+> **In development.** This project has no stable release yet.
+
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> s3-build-cache</h1>
 
 Gradle settings plugin: remote build cache on any S3-compatible store (AWS S3, Cloudflare R2, MinIO). Client is AWS SDK v2.
