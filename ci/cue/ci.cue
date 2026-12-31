@@ -5,8 +5,8 @@ import (
 	shared "github.com/pyrlyn/ci/steps"
 )
 
-// Order: the unit tests and the end-to-end tests on Linux, then, for a push, the package. There is
-// no linter. A failed job stops the rest.
+// Order: the unit tests and the end-to-end tests on Linux, then, for a version tag, the package.
+// There is no linter. A failed job stops the rest.
 // A pull request starts CI once, when it is opened or marked ready for review; drafts and later
 // pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the last commit
 // (ci-command.yml). GitHub does not count such a run on the pull request, so `manual-result` copies
@@ -103,8 +103,10 @@ workflows: ci: {
 			}]
 		}
 		publish: {
+			// Version tags only: GitHub Packages refuses a version it already has (409 Conflict), and
+			// VERSION_NAME stays the same between releases, so a push to main would always fail here.
 			needs:     ["workflows", "build", "e2e"]
-			if:        "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))"
+			if:        "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
 			"runs-on": "ubuntu-latest"
 			permissions: {
 				contents: "read"

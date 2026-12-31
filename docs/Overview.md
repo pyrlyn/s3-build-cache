@@ -37,7 +37,7 @@ writes.
   fake S3 server, and an end-to-end suite against MinIO in Docker. See [[Build#Tests]].
 - The version in [gradle.properties](../gradle.properties) is `0.1.0-rc.2`, under the Maven group
   `io.github.pyrlyn`.
-- CI publishes to GitHub Packages from `main` and from version tags. A separate workflow uploads
+- CI publishes to GitHub Packages from version tags only. A separate workflow uploads
   a signed deployment to Maven Central on a version tag. See [[Build#Publishing]].
 - Planned work: [roadmap.md](../roadmap.md) lists nothing approved. [ideas.md](../ideas.md) holds
   one unapproved idea, publishing to the Gradle Plugin Portal.

@@ -60,7 +60,7 @@ run it for the last commit
 | --- | --- |
 | `build` | `./gradlew --no-daemon build`, then uploads `build/libs/*.jar` as an artifact. |
 | `e2e` | `docker info`, then `./gradlew --no-daemon e2eTest`; uploads the test reports on failure. |
-| `publish` | Only on a push to `main` or a `v*` tag, after `build` and `e2e`: `./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository`. |
+| `publish` | Only on a `v*` tag, after `build` and `e2e`: `./gradlew --no-daemon publishAllPublicationsToGitHubPackagesRepository`. |
 | `manual-result` | Only on a manual run, after `build` and `e2e`: copies the result to the commit. |
 
 `build` and `e2e` run side by side, and a failure in one stops the run.
@@ -74,8 +74,11 @@ The plugin is published as `io.github.pyrlyn:s3-build-cache` together with the p
 | Target | How |
 | --- | --- |
 | Maven Local | `./gradlew publishToMavenLocal`. |
-| GitHub Packages | The `publish` job of the CI workflow, to `https://maven.pkg.github.com/pyrlyn/s3-build-cache`. Credentials come from `GITHUB_ACTOR` and `GITHUB_TOKEN`, or the Gradle properties `gpr.user` and `gpr.key`. |
+| GitHub Packages | The `publish` job of the CI workflow on a tag `v*`, to `https://maven.pkg.github.com/pyrlyn/s3-build-cache`. Credentials come from `GITHUB_ACTOR` and `GITHUB_TOKEN`, or the Gradle properties `gpr.user` and `gpr.key`. |
 | Maven Central | [.github/workflows/publish-central.yml](../.github/workflows/publish-central.yml) on a tag `v*`. It fails unless the tag equals `v<VERSION_NAME>`, then runs `./gradlew --no-daemon :build :publishToMavenCentral` with signing turned on. |
+
+A push to `main` publishes nothing. GitHub Packages answers 409 Conflict to a version it already
+has, so `VERSION_NAME` has to change before the next tag.
 
 > [!note]
 > The Maven Central workflow uploads a signed deployment to the Central Portal. According to the
