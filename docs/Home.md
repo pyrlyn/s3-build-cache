@@ -14,6 +14,7 @@ is the map of the vault.
 
 - [[Overview]]: what the plugin is, who it is for and what state it is in.
 - [[Usage]]: applying the plugin, configuring it and the rules the configuration must meet.
+- [[remaining-work|Remaining work]]: what is left before and after the release, by priority.
 
 ## How it works
 
