@@ -102,7 +102,7 @@ The S3 build cache plugin is published as `io.github.pyrlyn:s3-build-cache` with
 | Target | When |
 |---|---|
 | Maven Local (`~/.m2`) | `./gradlew publishToMavenLocal` for local use |
-| GitHub Packages | CI on `main` and version tags (`v*`); Maven repo `https://maven.pkg.github.com/pyrlyn/s3-build-cache` |
+| GitHub Packages | CI on a version tag (`v*`), never on a push to `main`: a published version cannot be uploaded again; Maven repo `https://maven.pkg.github.com/pyrlyn/s3-build-cache` |
 | Maven Central | `.github/workflows/publish-central.yml` on a tag `v<VERSION_NAME>` (needs the `SONA_*` repository secrets) |
 
 ## Using from Maven Central
