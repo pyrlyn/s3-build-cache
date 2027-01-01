@@ -63,7 +63,7 @@ over an `S3Client`.
 - `objectKey(key)`: the object key, `prefix + key.hashCode`.
 - `refreshIfStale`, `multipartUpload`, `evictQuietly`, `listAll`: internal steps, visible to
   the tests.
-- `close()`: closes the client.
+- `close()`: evicts if the build stored something and a limit is set, then closes the client.
 - `CONTENT_TYPE`: `application/vnd.gradle.build-cache-artifact.v2`.
 
 ## Eviction
@@ -84,9 +84,9 @@ Jupiter.
 | [EvictionTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/EvictionTest.kt) | `selectForEviction`: order, ties, empty input. |
 | [FactoryTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/FactoryTest.kt) | Defaults, `maxSizeMb`, the factory and its description, missing bucket, checksum parsing, part size validation. |
 | [S3BuildCacheServiceMockTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/S3BuildCacheServiceMockTest.kt) | The service against a mocked `S3Client` (MockK): keys, hits and misses, errors, single and multipart stores, abort on failure, eviction, refresh. |
-| [FakeS3ServiceTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/FakeS3ServiceTest.kt) | The service through the real SDK against `FakeS3`, an in-memory path-style S3 server (GET, PUT, HEAD) defined in the same file. |
+| [FakeS3ServiceTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/FakeS3ServiceTest.kt) | The service through the real SDK against `FakeS3`, an in-memory path-style S3 server (GET, PUT, HEAD, list, delete) defined in the same file. |
 | [QaSweepRegressionTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/QaSweepRegressionTest.kt) | Rejected settings (blank bucket, half-set or blank credentials, bad endpoint, `maxSizeMb` overflow), the endpoint masked in the description, multipart for entries larger than a byte array. |
-| [GradleCacheIntegrationTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/GradleCacheIntegrationTest.kt) | Real Gradle builds through TestKit against `FakeS3`: an output is restored from the cache only with matching inputs and prefix. |
+| [GradleCacheIntegrationTest.kt](../src/test/kotlin/dev/pyrlyn/s3buildcache/GradleCacheIntegrationTest.kt) | Real Gradle builds through TestKit against `FakeS3`: an output is restored from the cache only with matching inputs and prefix; a build evicts once, after its last store. |
 
 **`e2eTest`** in [src/e2eTest/kotlin](../src/e2eTest/kotlin), run by `./gradlew e2eTest`:
 [MinioE2ETest.kt](../src/e2eTest/kotlin/dev/pyrlyn/s3buildcache/MinioE2ETest.kt) starts MinIO

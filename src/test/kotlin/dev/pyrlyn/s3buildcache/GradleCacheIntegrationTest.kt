@@ -76,4 +76,56 @@ class GradleCacheIntegrationTest {
             server.stop()
         }
     }
+
+    @Test fun `a real Gradle build evicts once, after its last store`() {
+        val server = FakeS3()
+        try {
+            server.objects["cache/shared/notes.txt"] = ByteArray(10)
+            fun project(name: String, push: Boolean): Path {
+                val dir = root.resolve(name).createDirectories()
+                dir.resolve("settings.gradle").writeText("""
+                    import dev.pyrlyn.s3buildcache.S3BuildCache
+                    plugins { id 'io.github.pyrlyn.s3-build-cache' }
+                    rootProject.name = 'fixture'
+                    buildCache {
+                        local { enabled = false }
+                        remote(S3BuildCache) {
+                            endpoint = '${server.endpoint}'
+                            bucket = 'cache'
+                            pathStyle = true
+                            prefix = 'shared/'
+                            accessKeyId = 'fixture'
+                            secretAccessKey = 'fixture'
+                            requestChecksumCalculation = 'WHEN_REQUIRED'
+                            maxSizeBytes = 1
+                            push = $push
+                        }
+                    }
+                """.trimIndent())
+                dir.resolve("build.gradle").writeText("""
+                    (1..3).each { n ->
+                        tasks.register("write${'$'}n", WriteProperties) {
+                            destinationFile = layout.buildDirectory.file("out${'$'}{n}.properties")
+                            property('n', n)
+                            outputs.cacheIf { true }
+                        }
+                    }
+                """.trimIndent())
+                return dir
+            }
+            fun run(dir: Path) = GradleRunner.create().withProjectDir(dir.toFile()).withPluginClasspath()
+                .withArguments("write1", "write2", "write3", "--build-cache", "--stacktrace").build()
+
+            val pushed = run(project("push", true))
+            assertEquals(List(3) { TaskOutcome.SUCCESS }, pushed.tasks.map { it.outcome })
+            assertEquals(1, server.listRequests.get(), pushed.output)
+            // All three entries are over the 1 byte limit; the file that is no cache entry stays.
+            assertEquals(setOf("cache/shared/notes.txt"), server.objects.keys.toSet())
+
+            run(project("pull", false))
+            assertEquals(1, server.listRequests.get(), "a build that stores nothing must not list")
+        } finally {
+            server.stop()
+        }
+    }
 }

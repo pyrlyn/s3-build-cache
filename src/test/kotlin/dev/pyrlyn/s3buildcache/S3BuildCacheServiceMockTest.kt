@@ -4,6 +4,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
+import org.gradle.api.logging.Logger
 import org.gradle.caching.BuildCacheException
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -167,7 +169,7 @@ class S3BuildCacheServiceMockTest {
         val del = slot<DeleteObjectsRequest>()
         every { client.deleteObjects(capture(del)) } returns DeleteObjectsResponse.builder().build()
 
-        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 80)).store(key("x"), writer(ByteArray(1)))
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 80)).use { it.store(key("x"), writer(ByteArray(1))) }
 
         assertEquals(listOf(null, "t"), lists.map { it.continuationToken() })
         assertEquals("p/", lists.first().prefix())
@@ -190,7 +192,7 @@ class S3BuildCacheServiceMockTest {
         val del = slot<DeleteObjectsRequest>()
         every { client.deleteObjects(capture(del)) } returns DeleteObjectsResponse.builder().build()
 
-        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 50)).store(key("x"), writer(ByteArray(1)))
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 50)).use { it.store(key("x"), writer(ByteArray(1))) }
 
         assertEquals(listOf("p/${hash('a')}"), del.captured.delete().objects().map { it.key() })
     }
@@ -212,15 +214,69 @@ class S3BuildCacheServiceMockTest {
         assertFalse(S3BuildCacheService.isEntryKey("p/", "p/${h.uppercase()}"))
     }
 
-    @Test fun `eviction failure does not fail store`() {
+    @Test fun `eviction failure does not fail the build and still closes the client`() {
         every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
         every { client.listObjectsV2(any<ListObjectsV2Request>()) } throws S3Exception.builder().statusCode(500).build()
-        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 1)).store(key("x"), writer(ByteArray(1)))
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 1)).use { it.store(key("x"), writer(ByteArray(1))) }
+        verify(exactly = 1) { client.listObjectsV2(any<ListObjectsV2Request>()) }
+        verify(exactly = 1) { client.close() }
     }
 
     @Test fun `no eviction when unlimited`() {
-        S3BuildCacheService(client, "b", "p/").store(key("x"), writer(ByteArray(1)))
+        S3BuildCacheService(client, "b", "p/").use { it.store(key("x"), writer(ByteArray(1))) }
         verify(exactly = 0) { client.listObjectsV2(any<ListObjectsV2Request>()) }
+    }
+
+    @Test fun `many stores list the prefix once, when the service closes`() {
+        every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
+        every { client.listObjectsV2(any<ListObjectsV2Request>()) } returns ListObjectsV2Response.builder().isTruncated(false).build()
+        val service = S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 1))
+        repeat(5) { service.store(key("x$it"), writer(ByteArray(10))) }
+        verify(exactly = 0) { client.listObjectsV2(any<ListObjectsV2Request>()) }
+
+        service.close()
+        verifyOrder {
+            client.listObjectsV2(any<ListObjectsV2Request>())
+            client.close()
+        }
+        verify(exactly = 1) { client.listObjectsV2(any<ListObjectsV2Request>()) }
+    }
+
+    @Test fun `a build that stored nothing does not list`() {
+        every { client.getObject(any<GetObjectRequest>()) } answers { getResponse(byteArrayOf(1)) }
+        every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } throws S3Exception.builder().statusCode(500).build()
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 1)).use {
+            it.load(key("h")) { input -> input.readBytes() }
+            assertThrows<BuildCacheException> { it.store(key("x"), writer(ByteArray(1))) }
+        }
+        verify(exactly = 0) { client.listObjectsV2(any<ListObjectsV2Request>()) }
+    }
+
+    /** Stores one entry, closes the service over a prefix that holds [keys], returns the warnings. */
+    private fun warningsFor(vararg keys: String): List<String> {
+        every { client.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
+        every { client.listObjectsV2(any<ListObjectsV2Request>()) } returns ListObjectsV2Response.builder().isTruncated(false)
+            .contents(keys.map { S3Object.builder().key(it).size(1).lastModified(Instant.EPOCH).build() }).build()
+        val log = mockk<Logger>(relaxed = true)
+        val warnings = mutableListOf<String>()
+        every { log.warn(capture(warnings), any<Any>(), any<Any>()) } returns Unit
+        S3BuildCacheService(client, "b", "p/", S3CacheOptions(maxSizeBytes = 100), log).use {
+            it.store(key("x"), writer(ByteArray(1)))
+        }
+        return warnings
+    }
+
+    @Test fun `warns when objects exist but none looks like an entry`() {
+        // A longer hash, as after a change of Gradle's key format.
+        val warnings = warningsFor("p/${"0".repeat(64)}", "p/${"1".repeat(64)}")
+        assertEquals(1, warnings.size, warnings.toString())
+        assertTrue(warnings.single().contains("none is named like a cache entry"), warnings.single())
+        verify(exactly = 0) { client.deleteObjects(any<DeleteObjectsRequest>()) }
+    }
+
+    @Test fun `does not warn when an entry is recognized or the prefix is empty`() {
+        assertEquals(emptyList<String>(), warningsFor("p/${hash('a')}", "p/backup.zip"))
+        assertEquals(emptyList<String>(), warningsFor())
     }
 
     @Test fun `hit on stale entry refreshes LastModified only when eviction enabled`() {

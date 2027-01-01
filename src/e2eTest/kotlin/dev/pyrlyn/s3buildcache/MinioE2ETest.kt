@@ -149,27 +149,32 @@ class MinioE2ETest {
 
     @Test fun `eviction keeps prefix under limit and refreshes on hit`() {
         val p = "ev/"
-        service { prefix = p; maxSizeBytes = 2500; lruRefreshAfterMs = 0 }.use { s ->
-            val hashes = (1..5).map { uniqueHash() }
+        // One service per build: eviction runs when it closes.
+        fun build(block: (S3BuildCacheService) -> Unit) =
+            service { prefix = p; maxSizeBytes = 2500; lruRefreshAfterMs = 0 }.use(block)
+        val hashes = (1..5).map { uniqueHash() }
+        build { s ->
             hashes.forEach { h ->
                 s.store(key(h), writer(Random.nextBytes(1000)))
                 Thread.sleep(1100) // LastModified has 1s resolution
             }
-            rawClient().use { c ->
-                val objects = c.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(p).build()).contents()
-                assertTrue(objects.sumOf { it.size() } <= 2500, "total ${objects.sumOf { it.size() }}")
-                assertEquals(setOf("$p${hashes[3]}", "$p${hashes[4]}"), objects.map { it.key() }.toSet())
-            }
-            // Refresh the older survivor, then add one more: the other (now oldest) must be evicted.
+        }
+        rawClient().use { c ->
+            val objects = c.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(p).build()).contents()
+            assertTrue(objects.sumOf { it.size() } <= 2500, "total ${objects.sumOf { it.size() }}")
+            assertEquals(setOf("$p${hashes[3]}", "$p${hashes[4]}"), objects.map { it.key() }.toSet())
+        }
+        // Refresh the older survivor, then add one more: the other (now oldest) must be evicted.
+        val h6 = uniqueHash()
+        build { s ->
             assertTrue(load(s, hashes[3]) != null)
             Thread.sleep(1100)
-            val h6 = uniqueHash()
             s.store(key(h6), writer(Random.nextBytes(1000)))
-            rawClient().use { c ->
-                val keys = c.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(p).build())
-                    .contents().map { it.key() }.toSet()
-                assertEquals(setOf("$p${hashes[3]}", "$p$h6"), keys)
-            }
+        }
+        rawClient().use { c ->
+            val keys = c.listObjectsV2(ListObjectsV2Request.builder().bucket(bucket).prefix(p).build())
+                .contents().map { it.key() }.toSet()
+            assertEquals(setOf("$p${hashes[3]}", "$p$h6"), keys)
         }
     }
 

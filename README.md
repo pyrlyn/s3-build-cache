@@ -70,12 +70,13 @@ Matching tasks with the same inputs get the same key, so the cache is shared. Di
 - `endpoint = "http://host:9000"`, `region = "us-east-1"`, `pathStyle = true`.
 
 ## Eviction (optional)
-`maxSizeMb = 5000` (or `maxSizeBytes`) turns on eviction: after each successful store the plugin lists objects under the prefix (`ListObjectsV2` with pagination), sums sizes, and deletes the oldest by `LastModified` (`DeleteObjects` in batches of up to 1000) until under the limit. Only the objects this cache writes count, `<prefix><hash>` with a Gradle key hash of 32 hex digits: objects under a nested prefix (another cache with its own quota, such as `gradle-cache/team-b/`), in a sibling namespace or with any other name are never counted or deleted.
+`maxSizeMb = 5000` (or `maxSizeBytes`) turns on eviction: at the end of a build that stored at least one entry, the plugin lists objects under the prefix once (`ListObjectsV2`, one request per 1000 objects), sums sizes, and deletes the oldest by `LastModified` (`DeleteObjects` in batches of up to 1000) until under the limit. Only the objects this cache writes count, `<prefix><hash>` with a Gradle key hash of 32 hex digits: objects under a nested prefix (another cache with its own quota, such as `gradle-cache/team-b/`), in a sibling namespace or with any other name are never counted or deleted. If the prefix holds objects but none has such a name, for example because a new Gradle version changed its key format, the plugin logs a warning: nothing is evicted then.
 
 S3 has no access time, so LRU is approximate: on a hit, if the entry is older than `lruRefreshAfterMs` (default 1 h), the plugin refreshes `LastModified` by copying the object onto itself (`CopyObject`, `REPLACE`). The threshold limits extra requests.
 
 Limits:
-- Listing on every store costs requests; for large prefixes (hundreds of thousands of objects) prefer a lifecycle rule.
+- One listing per build that stores something: a prefix with 100,000 objects costs 100 list requests. Builds that only read, or store nothing, list nothing. For much larger prefixes prefer a lifecycle rule.
+- The limit is enforced at the end of a build, so the prefix can exceed it by what the running builds have stored.
 - Parallel builds can race: briefly exceed the limit or delete an entry someone just read. For a cache that is fine — it is just a miss.
 - Eviction and refresh errors do not fail the build; a warning is logged.
 

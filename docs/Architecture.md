@@ -63,27 +63,31 @@ flowchart LR
    step fails, the upload is aborted with `AbortMultipartUpload` and the error is rethrown. The
    temporary file is always deleted.
 4. Any failure becomes a `BuildCacheException`.
-5. When a size limit is set, eviction runs after the store.
+5. When a size limit is set, a successful store makes eviction run when the service closes.
 
 Objects are written with the content type `application/vnd.gradle.build-cache-artifact.v2`.
 
 ## Eviction
 
-Eviction is off unless `maxSizeBytes` (or `maxSizeMb`) is set. After each successful store the
-service lists every object under the prefix with `ListObjectsV2`, following continuation tokens,
-and passes the list to `selectForEviction`. That function returns nothing when the total size is
+Eviction is off unless `maxSizeBytes` (or `maxSizeMb`) is set. Gradle closes the service once, at
+the end of the build; if the build stored at least one entry, `close` then lists every object under
+the prefix with `ListObjectsV2`, following continuation tokens, and passes the entries to
+`selectForEviction`. That function returns nothing when the total size is
 within the limit; otherwise it returns the oldest objects by `LastModified`, ties broken by key,
 until the rest fits. The service deletes them with `DeleteObjects` in batches of up to 1000.
 
 S3 has no access time, so the order is an approximation of least recently used: the refresh on a
 hit described under [[#Load]] is what moves a used entry to the young end.
 
-Eviction never fails a build. Any error is logged as a warning.
+Eviction never fails a build. Any error is logged as a warning. So is a listing that finds objects
+but no name that looks like a cache entry (`<prefix>` and 32 hex digits): eviction cannot work then,
+for example after a change of Gradle's key format.
 
 > [!warning]
-> Eviction lists the whole prefix on every store. The README recommends a bucket lifecycle rule
-> instead for large prefixes, and notes that parallel builds can race: the limit can be exceeded
-> briefly, or an entry can be deleted just after another build read it, which is only a miss.
+> Eviction lists the whole prefix once per build that stores something, one request per 1000
+> objects. The README recommends a bucket lifecycle rule instead for very large prefixes. The limit
+> can be exceeded until the running builds end, and parallel builds can race: an entry can be
+> deleted just after another build read it, which is only a miss.
 
 ## Client configuration
 

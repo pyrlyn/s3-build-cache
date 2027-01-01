@@ -13,6 +13,7 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.AfterEach as AfterTest
 import org.junit.jupiter.api.BeforeEach as BeforeTest
 import org.junit.jupiter.api.Test
@@ -21,14 +22,37 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 
-/** Minimal in-memory path-style S3 server: GET/PUT/HEAD on /<bucket>/<key>. */
+/** Minimal in-memory path-style S3 server: GET/PUT/HEAD on /<bucket>/<key>, ListObjectsV2, DeleteObjects. */
 internal class FakeS3 {
     val objects = ConcurrentHashMap<String, ByteArray>()
+    val listRequests = AtomicInteger()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { ex ->
             val path = ex.requestURI.path.removePrefix("/")
-            when (ex.requestMethod) {
-                "PUT" -> {
+            val query = ex.requestURI.query.orEmpty().split('&')
+            when {
+                ex.requestMethod == "GET" && "list-type=2" in query -> {
+                    listRequests.incrementAndGet()
+                    val prefix = query.firstOrNull { it.startsWith("prefix=") }?.removePrefix("prefix=").orEmpty()
+                    val contents = objects.filterKeys { it.startsWith("${path.trimEnd('/')}/$prefix") }.map { (key, body) ->
+                        "<Contents><Key>${key.substringAfter('/')}</Key><Size>${body.size}</Size>" +
+                            "<LastModified>2026-01-01T00:00:00.000Z</LastModified></Contents>"
+                    }
+                    val xml = "<?xml version=\"1.0\"?><ListBucketResult><IsTruncated>false</IsTruncated>" +
+                        "${contents.joinToString("")}</ListBucketResult>"
+                    ex.responseHeaders.add("Content-Type", "application/xml")
+                    ex.sendResponseHeaders(200, xml.length.toLong())
+                    ex.responseBody.write(xml.toByteArray())
+                }
+                ex.requestMethod == "POST" && query.any { it.startsWith("delete") } -> {
+                    val body = ex.requestBody.readBytes().decodeToString()
+                    Regex("<Key>(.*?)</Key>").findAll(body).forEach { objects.remove("${path.trimEnd('/')}/${it.groupValues[1]}") }
+                    val xml = "<?xml version=\"1.0\"?><DeleteResult></DeleteResult>"
+                    ex.responseHeaders.add("Content-Type", "application/xml")
+                    ex.sendResponseHeaders(200, xml.length.toLong())
+                    ex.responseBody.write(xml.toByteArray())
+                }
+                ex.requestMethod == "PUT" -> {
                     val raw = ex.requestBody.readBytes()
                     val chunked = ex.requestHeaders.getFirst("x-amz-content-sha256")?.startsWith("STREAMING") == true ||
                         ex.requestHeaders.getFirst("Content-Encoding")?.contains("aws-chunked") == true
@@ -36,7 +60,7 @@ internal class FakeS3 {
                     ex.responseHeaders.add("ETag", "\"fake\"")
                     ex.sendResponseHeaders(200, -1)
                 }
-                "GET", "HEAD" -> {
+                ex.requestMethod == "GET" || ex.requestMethod == "HEAD" -> {
                     val body = objects[path]
                     if (body == null) {
                         val err = "<?xml version=\"1.0\"?><Error><Code>NoSuchKey</Code><Message>missing</Message></Error>"

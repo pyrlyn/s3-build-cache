@@ -1,5 +1,6 @@
 package dev.pyrlyn.s3buildcache
 
+import org.gradle.api.logging.Logger
 import org.gradle.api.logging.Logging
 import org.gradle.caching.BuildCacheEntryReader
 import org.gradle.caching.BuildCacheEntryWriter
@@ -30,6 +31,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Stores Gradle cache entries as S3 objects keyed purely by content: `<prefix><Gradle cache key hash>`.
@@ -40,9 +42,11 @@ class S3BuildCacheService(
     internal val bucket: String,
     internal val prefix: String,
     internal val options: S3CacheOptions = S3CacheOptions(),
+    private val log: Logger = Logging.getLogger(S3BuildCacheService::class.java),
 ) : BuildCacheService {
 
-    private val log = Logging.getLogger(S3BuildCacheService::class.java)
+    /** Set by a successful store; [close] evicts only then. Gradle may store from several threads. */
+    private val storedSinceEviction = AtomicBoolean()
 
     fun objectKey(key: BuildCacheKey): String = objectKey(prefix, key)
 
@@ -116,7 +120,7 @@ class S3BuildCacheService(
         } catch (e: Exception) {
             throw BuildCacheException("S3 store failed for $objectKey: ${e.message}", e)
         }
-        if (options.maxSizeBytes != null) evictQuietly()
+        storedSinceEviction.set(true)
     }
 
     /** Streams [file] in parts of [S3CacheOptions.multipartPartSizeBytes]; aborts the upload on failure. */
@@ -167,7 +171,16 @@ class S3BuildCacheService(
     internal fun evictQuietly() {
         val max = options.maxSizeBytes ?: return
         try {
-            val victims = selectForEviction(listAll(), max)
+            val listing = listAll()
+            if (listing.entries.isEmpty() && listing.objectCount > 0) {
+                log.warn(
+                    "S3 build cache: {} objects under {} but none is named like a cache entry; " +
+                        "the size limit has no effect. Gradle may have changed its cache key format.",
+                    listing.objectCount,
+                    prefix,
+                )
+            }
+            val victims = selectForEviction(listing.entries, max)
             victims.chunked(1000).forEach { batch ->
                 client.deleteObjects(
                     DeleteObjectsRequest.builder().bucket(bucket)
@@ -184,22 +197,37 @@ class S3BuildCacheService(
         }
     }
 
-    internal fun listAll(): List<CacheObject> {
-        val result = mutableListOf<CacheObject>()
+    /** The entries of this cache under the prefix, and how many objects of any kind were listed. */
+    internal class Listing(val entries: List<CacheObject>, val objectCount: Long)
+
+    internal fun listAll(): Listing {
+        val entries = mutableListOf<CacheObject>()
+        var objectCount = 0L
         var token: String? = null
         do {
             val resp = client.listObjectsV2(
                 ListObjectsV2Request.builder().bucket(bucket).prefix(prefix).continuationToken(token).build(),
             )
+            objectCount += resp.contents().size
             resp.contents()
                 .filter { isEntryKey(prefix, it.key()) }
-                .forEach { result += CacheObject(it.key(), it.size(), it.lastModified()) }
+                .forEach { entries += CacheObject(it.key(), it.size(), it.lastModified()) }
             token = if (resp.isTruncated == true) resp.nextContinuationToken() else null
         } while (token != null)
-        return result
+        return Listing(entries, objectCount)
     }
 
-    override fun close() = client.close()
+    /**
+     * Gradle closes the service once, at the end of the build. Evicting here, and not after every
+     * store, costs one listing per build however many entries it stored.
+     */
+    override fun close() {
+        try {
+            if (options.maxSizeBytes != null && storedSinceEviction.getAndSet(false)) evictQuietly()
+        } finally {
+            client.close()
+        }
+    }
 
     companion object {
         const val CONTENT_TYPE = "application/vnd.gradle.build-cache-artifact.v2"
